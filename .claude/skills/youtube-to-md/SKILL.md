@@ -16,6 +16,7 @@ python3 .claude/skills/youtube-to-md/scripts/fetch_transcript.py "<url>" --out <
 - Dòng `transcript_track` cho biết loại phụ đề. Nếu là `(auto)` thì transcript không có dấu câu và có thể nghe nhầm từ: khi làm sạch phải tự thêm dấu câu và sửa từ sai dựa trên ngữ cảnh (tên riêng, thuật ngữ, đối chiếu với description).
 - Nếu `transcript_track: NONE`: báo user video không có phụ đề. Vẫn có thể tạo note chỉ từ title, description, chapters nếu user muốn. Đừng bịa nội dung.
 - Nếu yt-dlp lỗi (video private, giới hạn tuổi, playlist...): báo nguyên lỗi cho user.
+- Video dài hoặc dạng tổng hợp (masterclass, compilation, re-upload): trước khi dịch, kiểm tra nội dung có trùng với note đã có trong `notes/` hoặc tự lặp giữa các chương không (so khớp cụm từ trong transcript). Phần trùng thì không dịch lại: dẫn link sang note cũ hoặc chương đã dịch, ghi rõ mốc thời gian đoạn lặp.
 
 ## 2. Viết note
 
