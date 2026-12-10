@@ -13,7 +13,8 @@ Nguyên tắc gốc: **trung thành cả về ý lẫn về giọng.** Một câ
 
 ## 2. Giải thích từ khó: đặt trong `[ ]`
 
-- Gặp thuật ngữ chuyên ngành, tiếng lóng, thành ngữ, ẩn ý, câu đùa, tên người/sản phẩm/sự kiện mà người đọc Việt có thể không biết → thêm giải thích ngắn trong ngoặc vuông **ngay sau** từ hoặc câu đó.
+- **Người đọc là developer.** Không chú giải những từ hiển nhiên với dân lập trình: PR, merge, commit, ship, production, agent, sub-agent, skill, prompt, token, context window, orchestrator, CLI, CI, lint, refactor, test, TDD, framework, API, repo, bug, backend, cron job, MCP, markdown, tech lead, React, TypeScript, Git, VS Code, Chrome DevTools, terminal...
+- Chỉ chú giải thứ thật sự khó hoặc ít gặp với một developer bình thường: thuật ngữ hẹp (hill climbing, fuzzing, codemod, AST, god file, type narrowing...), tiếng lóng, thành ngữ, ẩn ý, câu đùa, tên người/sản phẩm/sự kiện ít người biết, cách gọi nội bộ công ty (SEV...). Khi đó thêm giải thích ngắn trong ngoặc vuông **ngay sau** từ hoặc câu đó.
   - Ví dụ: "…làm được *hill climbing* [leo đồi: lặp đi lặp lại thay đổi nhỏ, giữ thay đổi nào làm điểm số tốt lên, cho tới khi không cải thiện được nữa]."
 - Giải thích ở **lần xuất hiện đầu tiên** trong note; các lần sau không lặp lại.
 - Lời giải thích tách bạch khỏi lời người nói: không viết lại câu gốc thành lời giải thích, không đặt lời giải thích vào miệng người nói.
