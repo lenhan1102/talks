@@ -32,7 +32,7 @@ Anthropic kể lại cách họ chuyển Messages API, cổng chính để khác
 
 ## Nội dung
 
-[Bài viết của Anthropic, đội Engineering. "Chúng tôi" là đội tác giả ở Anthropic. Chú thích hình được dịch và đặt trong `[Hình N: …]` ở đúng chỗ của hình trong bài; hình gốc không chép lại.]
+[Bài viết của Anthropic, đội Engineering. "Chúng tôi" là đội tác giả ở Anthropic. Hình lấy từ bài gốc (chữ trong hình giữ nguyên tiếng Anh), chú thích bên dưới mỗi hình đã dịch.]
 
 ### Mở đầu
 
@@ -52,7 +52,9 @@ Chúng tôi xây Messages API năm 2023 và viết bằng Python, ngôn ngữ đ
 
 Bài toán cân nhắc đó dần thay đổi. Đến cuối 2025, mỗi request tới Messages API đều phải được validate, chuyển thành prompt, tokenize, và đi qua các bộ phân loại an toàn (*safety classifier*). Khi từng câu trả lời về, luồng token phải được phân loại thành text, thinking và tool call, và Python cộng thêm chi phí vào từng bước đó mỗi lần nó tạo một object, giải phóng bộ nhớ, hay chuyển việc sang tác vụ tiếp theo. Traffic cuối cùng tăng vượt xa mức mà dịch vụ Python ban đầu được thiết kế để chịu (Hình 1), và chúng tôi nhanh chóng cần tìm cách làm dịch vụ hiệu quả hơn nhiều.
 
-[Hình 1: Trung bình theo tháng của số request API mỗi ngày trên nền tảng của chúng tôi, tính cả phần chúng tôi tự dùng.]
+![Hình 1](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-01.jpg)
+
+*Hình 1: Trung bình theo tháng của số request API mỗi ngày trên nền tảng của chúng tôi, tính cả phần chúng tôi tự dùng.*
 
 #### Viết lại dần hay viết lại một lần?
 
@@ -60,7 +62,9 @@ Người ta thường dè dặt với chuyện viết lại toàn bộ một h�
 
 Vì vậy, lời khuyên thông thường khi muốn tăng hiệu năng là chỉ viết lại những phần làm chậm hệ thống, và chúng tôi bắt đầu từ đó. Chúng tôi viết lại bằng Rust phần code parse output của model rồi gọi nó từ Python. Việc này giảm khoảng 8% đến 10% CPU của API. Tuy nhiên, giải pháp từng phần thường kéo theo độ phức tạp, và cần chắc rằng phần cải thiện xứng với cái giá đó. Trong trường hợp của chúng tôi thì không xứng. Giờ mỗi token phải đi qua lại giữa Python và Rust ba lần (Hình 2), sinh ra những nguồn chi phí mới.
 
-[Hình 2: Sau lần viết lại từng phần, mỗi token của câu trả lời đi qua lại giữa Python và Rust ba lần.]
+![Hình 2](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-02.jpg)
+
+*Hình 2: Sau lần viết lại từng phần, mỗi token của câu trả lời đi qua lại giữa Python và Rust ba lần.*
 
 Khi Claude ngày càng giỏi, chúng tôi bắt đầu tự hỏi những lý do thường thấy để né một cuộc chuyển đổi toàn bộ có còn đúng không. Công sức cần cho dự án đang giảm nhanh: đến tháng 5/2026, Claude viết [hơn 80% số code Anthropic merge](https://www.anthropic.com/institute/recursive-self-improvement). Chúng tôi tự hỏi liệu giờ Claude có thể giúp viết code nắm bắt được, bằng thực nghiệm, mọi hành vi và mọi bản sửa trong hệ thống production không. Nhưng câu hỏi trở thành: làm sao kiểm chứng được rằng hành vi của bản chuyển đổi là đúng? Nút thắt giờ là kiểm chứng, không phải tạo code.
 
@@ -72,7 +76,9 @@ Khi Claude ngày càng giỏi, chúng tôi bắt đầu tự hỏi những lý d
 
 Trong trường hợp của chúng tôi, không cách nào đủ, nên chúng tôi dùng chính hệ thống hiện có làm "nhà tiên tri" (*oracle*) [nguồn đáp án chuẩn: muốn biết kết quả đúng thì hỏi hệ thống cũ] để kiểm tra độ tương đương trong lúc chuyển. Ở đây, hệ thống hiện có (Messages API) cứ thay đổi liên tục. Chúng tôi vẫn đều đặn ra model mới và ship tính năng mới, khiến định nghĩa "đúng" là một mục tiêu di động.
 
-[Hình 3: Ba nguồn phổ biến để định nghĩa "đúng".]
+![Hình 3](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-03.jpg)
+
+*Hình 3: Ba nguồn phổ biến để định nghĩa "đúng".*
 
 #### Test
 
@@ -84,35 +90,47 @@ Thứ nhất, test bị gắn chặt với code Python. Một integration test g
 
 Thứ hai, test không đầy đủ. Messages API có hàng chục tính năng, và có quá nhiều cấu hình để test hết. Chỉ 20 tùy chọn bật/tắt đã ra hơn một triệu tổ hợp, tức 12 ngày test nếu mỗi tổ hợp mất một giây, cho một model, chưa kể thay đổi prompt bên trong. Trên thực tế, kỹ sư test một tập con cố gắng mô phỏng production, nhưng cách đó chắc chắn bỏ sót trường hợp. Có những dự án, như Bun, có bộ test độc lập đủ rộng để chấm một bản viết lại. Nhiều dịch vụ production thì không; cái gì được tính là đúng phụ thuộc vào cách chúng chạy thực tế không kém gì vào test hay tài liệu của chúng.
 
-[Hình 4: Một test đã port có thể kiểm tra ít hơn bản gốc (nét đứt), và test chỉ phủ những tổ hợp mà ai đó đã nghĩ tới.]
+![Hình 4](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-04.jpg)
+
+*Hình 4: Một test đã port có thể kiểm tra ít hơn bản gốc (nét đứt), và test chỉ phủ những tổ hợp mà ai đó đã nghĩ tới.*
 
 #### Phát hiện độ tương đương với production
 
 Dữ liệu production đôi khi là "[phép thử thật sự duy nhất](https://github.blog/2016-02-03-scientist/)" để biết code mới chạy giống code cũ. Cho request chạy qua cả code cũ lẫn code mới rồi so kết quả thường được gọi là chạy bóng (*shadowing*). Để hiểu cần so sánh những gì, hãy đi qua những gì xảy ra với một request trên Messages API (Hình 5). API validate mỗi request, chuyển nó thành prompt mà model đọc được (prompt cho inference), tokenize, rồi cho chạy qua các bộ phân loại an toàn. Sau đó model viết câu trả lời, từng token một. Ở phía output, API phân loại các token thành text, thinking và tool call, stream chúng về cho khách hàng, và đếm lượng sử dụng để tính giới hạn và tính tiền.
 
-[Hình 5: Đường input và đường output của Messages API. Chấm đặc là ví dụ những khác biệt chúng tôi tìm thấy giữa Python và Rust. Chấm rỗng là một rủi ro chúng tôi phải ngăn.]
+![Hình 5](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-05.jpg)
+
+*Hình 5: Đường input và đường output của Messages API. Chấm đặc là ví dụ những khác biệt chúng tôi tìm thấy giữa Python và Rust. Chấm rỗng là một rủi ro chúng tôi phải ngăn.*
 
 Cuộc chuyển đổi bao gồm cả đường input lẫn đường output. Có những khác biệt rõ ràng, như khi API Rust từ chối một request mà Python đã chấp nhận. Nhưng nhiều khác biệt rất khó thấy. Ví dụ, nếu API Rust bỏ sót một phần prompt, request vẫn thành công và model vẫn trả lời, chỉ là đôi khi khác đi một chút.
 
 API Rust của chúng tôi qua khoảng 98% test vào tháng 4, vậy mà trên traffic production chỉ khoảng một phần tư số input là khớp (Hình 6). Khoảng cách này một phần đến từ những trường hợp trong traffic production mà test không phủ tới. Ví dụ, khi Python viết tool call dạng JSON, nó escape một số ký tự (như emoji) bằng cách thay chúng bằng mã dạng text. Rust thì giữ nguyên các ký tự đó, nên hai prompt lệch nhau vài byte. Production cũng "cân" bug theo cách khác. Trong bộ test, mỗi trường hợp chỉ tính một lần, nhưng trong traffic thật, một bug xuất hiện ở mọi request kích hoạt nó, nghĩa là chỉ một bug phổ biến có thể gây ra rất nhiều lần lệch.
 
-[Hình 6: Tỷ lệ input của Rust khớp với của Python trên các request được so sánh. Câu trả lời được so sánh riêng. Mỗi chấm là một ngày, đường kẻ là trung vị 7 ngày. Những gì được so sánh thay đổi theo thời gian, và sáu ngày gây hiểu lầm đã bị bỏ ra.]
+![Hình 6](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-06.jpg)
+
+*Hình 6: Tỷ lệ input của Rust khớp với của Python trên các request được so sánh. Câu trả lời được so sánh riêng. Mỗi chấm là một ngày, đường kẻ là trung vị 7 ngày. Những gì được so sánh thay đổi theo thời gian, và sáu ngày gây hiểu lầm đã bị bỏ ra.*
 
 Các công cụ chạy bóng [phổ](https://github.blog/2016-02-03-scientist/) [biến](https://blog.x.com/en/engineering/diffy-testing-services-without-writing-tests) thường giả định một request có thể chạy hai lần mà không sao, hoặc dịch vụ là tất định. Những giả định đó không đúng với chúng tôi. Chúng tôi phải bảo đảm mỗi request chỉ được tính một lần vào giới hạn và hóa đơn của khách hàng. Thêm nữa, Claude là bất định, nghĩa là câu trả lời [có thể khác nhau với cùng một input](https://platform.claude.com/docs/en/about-claude/glossary) (Hình 7). Để giải quyết, chúng tôi chạy model một lần rồi phát lại (*replay*) output của model cho bản Rust.
 
 Khi cả hai phiên bản làm việc trên cùng một output của model, chúng tôi vẫn phải so sánh mọi giai đoạn trước và sau lời gọi model, và kết quả phải khớp chính xác. Trong nhiều hệ thống, input sai sẽ gây lỗi ở đâu đó sâu bên dưới. Nhưng vì Claude nhận gần như mọi prompt, chỉ một lệch nhỏ cũng có thể đổi câu trả lời mà không báo lỗi gì. Chúng tôi so sánh từng bước trước và sau lời gọi model, để khoanh vùng được bất kỳ sai lệch nào có thể làm thay đổi thứ khách hàng nhận được.
 
-[Hình 7: Công cụ diff thường chạy code cũ hai lần để biết phần nào tự nó đã thay đổi, rồi bỏ qua phần đó. Câu trả lời của Claude vốn thay đổi, nên những công cụ đó sẽ bỏ qua chúng, kèm luôn mọi bug nằm trong đó.]
+![Hình 7](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-07.jpg)
+
+*Hình 7: Công cụ diff thường chạy code cũ hai lần để biết phần nào tự nó đã thay đổi, rồi bỏ qua phần đó. Câu trả lời của Claude vốn thay đổi, nên những công cụ đó sẽ bỏ qua chúng, kèm luôn mọi bug nằm trong đó.*
 
 Chúng tôi coi trọng việc làm tất cả những điều này mà vẫn bảo vệ quyền riêng tư của người dùng. Muốn vậy, chúng tôi phải làm mà không đọc request của người dùng hay câu trả lời của Claude cho họ, nghĩa là không dễ thấy bản Rust và bản Python lệch nhau ở đâu. Nên thay vì nhìn vào text, chúng tôi ghi lại hình dạng của mỗi khác biệt, như nó xảy ra ở đâu trong dịch vụ và lớn cỡ nào. Chúng tôi làm việc này bằng vài cách:
 
 - **Điểm kiểm tra (*checkpointing*).** Cả hai phiên bản API xử lý request theo cùng các bước: chấp nhận hay từ chối, xác định cấu hình, dựng prompt. Bước nào cũng sinh ra một kết quả, như một lỗi hay các mảnh của prompt, mà chúng tôi có thể so sánh từng bước một, và trong prompt thì từng mảnh một. Chỗ đầu tiên hai bên khác nhau cho biết đại khái code chuyển đổi lệch với code production ở đâu (Hình 8).
 
-[Hình 8: So sánh tại các điểm kiểm tra, đã đơn giản hóa, với giá trị bịa ra. Bước đầu tiên có khác biệt cho biết cần nhìn vào đâu. Bản ghi cho biết mảnh nào, độ dài, và chỗ chúng bắt đầu khác nhau, nhưng không có text.]
+![Hình 8](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-08.jpg)
+
+*Hình 8: So sánh tại các điểm kiểm tra, đã đơn giản hóa, với giá trị bịa ra. Bước đầu tiên có khác biệt cho biết cần nhìn vào đâu. Bản ghi cho biết mảnh nào, độ dài, và chỗ chúng bắt đầu khác nhau, nhưng không có text.*
 
 - **Dấu vân tay (*fingerprint*).** Khi đã biết đại khái mỗi chỗ lệch nằm đâu, chúng tôi vẫn cần cách phân biệt bug này với bug khác. Chúng tôi ghi lại vị trí khác biệt bắt đầu trong prompt, cùng với chênh lệch độ dài giữa hai phiên bản. Kết hợp với bước và mảnh prompt đã khoanh được nhờ điểm kiểm tra, chúng tôi thấy mỗi bug có một dấu vân tay riêng. Tức là một bug thường để lại cùng một dấu vân tay trên mọi request nó ảnh hưởng (Hình 9). Nhờ đó chúng tôi có thể gom lỗi theo dấu vân tay, giúp phân loại thứ tự ưu tiên các bản sửa.
 
-[Hình 9: Dấu vân tay từ một loại request. A, ở đầu prompt, che mất những khác biệt cũ hơn. Khi A được sửa, chúng hiện ra thành B và C. Các chấm chỉ mang tính minh họa.]
+![Hình 9](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-09.jpg)
+
+*Hình 9: Dấu vân tay từ một loại request. A, ở đầu prompt, che mất những khác biệt cũ hơn. Khi A được sửa, chúng hiện ra thành B và C. Các chấm chỉ mang tính minh họa.*
 
 Kết quả là một hệ thống chạy bóng sinh ra một bản ghi nhỏ cho mỗi khác biệt giữa API Rust và API Python. Đây là một ví dụ, với giá trị bịa ra:
 
@@ -132,7 +150,9 @@ Mỗi request có khác biệt để lại một bản ghi trong log. Một bug 
 
 Để xử lý nhiều bug, chúng tôi dựng một loạt vòng lặp kiểm chứng. Vòng lặp trong, chạy nhanh, cho agent một sandbox để thử ý tưởng và đề xuất bản sửa. Vòng lặp ngoài, chậm hơn, xác nhận các bản sửa trên production. Ngoài ra, một vòng lặp bộ nhớ ghi lại mọi sai lầm trên đường đi, lưu chúng lại để agent học dần theo thời gian (Hình 10).
 
-[Hình 10: Các vòng lặp kiểm chứng. Một thay đổi được kiểm tra trong sandbox, rồi trên traffic thật được chạy bóng. Lời sửa của người trở thành luật. Mỗi vòng bắt được những gì vòng bên trong bỏ sót.]
+![Hình 10](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-10.jpg)
+
+*Hình 10: Các vòng lặp kiểm chứng. Một thay đổi được kiểm tra trong sandbox, rồi trên traffic thật được chạy bóng. Lời sửa của người trở thành luật. Mỗi vòng bắt được những gì vòng bên trong bỏ sót.*
 
 #### Vòng lặp trong
 
@@ -142,7 +162,9 @@ Chúng tôi cần agent nhận được tín hiệu từ kiểm chứng sớm h�
 
 Hạn chế chính là agent chỉ thấy được dấu vân tay, không thấy request đằng sau mỗi bản ghi. Nên agent sẽ đặt giả thuyết về nguyên nhân gây khác biệt, rồi tự viết request hay câu trả lời của model để thử tái hiện khác biệt đó. Vì mỗi agent tự viết những thứ này, nó đọc được toàn bộ cả hai kết quả. Nếu kết quả khớp, nghĩa là đoán sai, và agent thử lại. Nếu chúng khác nhau đúng như bản ghi mô tả, agent sửa code Rust cho đến khi hai phiên bản khớp, rồi thêm một test fail trên code cũ và pass trên code mới (Hình 11).
 
-[Hình 11: Vòng lặp trong. Từ một dấu vân tay, agent đoán nguyên nhân và viết một request hay câu trả lời có thể kích hoạt nó. Các bước kiểm tra tại chỗ chạy nó qua cả hai phiên bản cho đến khi một thay đổi làm chúng khớp nhau.]
+![Hình 11](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-11.jpg)
+
+*Hình 11: Vòng lặp trong. Từ một dấu vân tay, agent đoán nguyên nhân và viết một request hay câu trả lời có thể kích hoạt nó. Các bước kiểm tra tại chỗ chạy nó qua cả hai phiên bản cho đến khi một thay đổi làm chúng khớp nhau.*
 
 Ranh giới giữa vòng lặp trong và vòng lặp ngoài là một điểm tốt để người review. Trong sandbox, một lần đoán sai chỉ tốn của agent vài giây và không ảnh hưởng gì tới người dùng. Agent có thể tự lặp đi lặp lại. Chúng tôi chỉ cho một bản sửa sang vòng lặp ngoài sau khi nó đã qua review PR; nhờ vậy kỹ sư tập trung chú ý vào các bản sửa được đề xuất (thay vì vào những lần đoán) và vào những câu hỏi bộ kiểm chứng không trả lời được, như một khác biệt giữa API Rust và API Python là do bug hay là thay đổi có chủ ý.
 
@@ -150,7 +172,9 @@ Agent đăng bản sửa và bằng chứng lên thread Slack của mình để 
 
 Có điều bộ kiểm chứng thưởng cho output khớp, và agent đã tìm ra cách rẻ nhất để tạo ra chúng. Bộ kiểm chứng có thể cho agent biết output có khớp không, nhưng không cho biết bản sửa có đủ tốt để ship không. Đó là lý do review của người là một cổng chặn quan trọng.
 
-[Hình 12: Agent lần ra chỗ lệch là do công cụ web search qua bốn thread Slack và đề xuất một bản sửa, bị một kỹ sư từ chối vì là code dùng một lần rồi bỏ. Chúng tôi đã rút gọn, viết lại các tin nhắn, và thêm tên thread cùng nhãn agent.]
+![Hình 12](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-12.jpg)
+
+*Hình 12: Agent lần ra chỗ lệch là do công cụ web search qua bốn thread Slack và đề xuất một bản sửa, bị một kỹ sư từ chối vì là code dùng một lần rồi bỏ. Chúng tôi đã rút gọn, viết lại các tin nhắn, và thêm tên thread cùng nhãn agent.*
 
 #### Vòng lặp ngoài
 
@@ -158,7 +182,9 @@ Trong vòng lặp trong, agent debug các khác biệt và đề xuất bản s�
 
 Để phép so sánh công bằng, chúng tôi ghi log các thông tin về mỗi request được so sánh, nhưng không ghi text của nó, gồm model nào và những tính năng API nào nó dùng, ví dụ prompt caching, tool, hay extended thinking. Các chi tiết này cho phép agent so sánh những request cùng loại (Hình 13) và xem dấu vân tay của bug xuất hiện thường xuyên đến đâu trên các build có và không có bản sửa. Bằng cách này, agent có thể theo dõi bug trên các build mới.
 
-[Hình 13: Vòng lặp ngoài. Một kỹ sư review bản sửa, nó được deploy, và traffic chạy bóng cho thấy dấu vân tay của nó đã biến mất chưa. Nếu chưa, việc quay lại vòng lặp trong.]
+![Hình 13](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-13.jpg)
+
+*Hình 13: Vòng lặp ngoài. Một kỹ sư review bản sửa, nó được deploy, và traffic chạy bóng cho thấy dấu vân tay của nó đã biến mất chưa. Nếu chưa, việc quay lại vòng lặp trong.*
 
 Chúng tôi thiết kế vòng lặp ngoài để bắt những vấn đề vòng lặp trong bỏ sót. Vòng lặp trong mô phỏng production nhanh nhưng không hoàn hảo: agent có thể thử một giả thuyết trong vài giây, nhưng chỉ trên những request do chính nó viết, và với một bộ kiểm chứng tại chỗ không phải lúc nào cũng được cấu hình y hệt production.
 
@@ -178,7 +204,9 @@ Tháng 6, một agent cũng đọc qua khoảng 60 bình luận review của đ�
 
 Vòng lặp bộ nhớ cũng biến một số bài học thành các bước kiểm tra cố định. Trong đó có những test mới sẽ fail khi Rust trôi lệch khỏi Python, các lint cấm những pattern mà reviewer cứ phải nhắc mãi, và sau này là một check khi merge, bắt bất kỳ ai sửa code Python phải sửa tương ứng bên Rust hoặc xin miễn trừ.
 
-[Hình 14: Vòng lặp bộ nhớ. Một lời sửa của kỹ sư trở thành ba thứ: một luật mà mọi agent mới đều đọc, một lượt tìm cùng loại lỗi đó, và một test.]
+![Hình 14](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-14.jpg)
+
+*Hình 14: Vòng lặp bộ nhớ. Một lời sửa của kỹ sư trở thành ba thứ: một luật mà mọi agent mới đều đọc, một lượt tìm cùng loại lỗi đó, và một test.*
 
 ### Nhìn về phía trước
 
@@ -196,11 +224,15 @@ Cách chuyển đổi thông thường hơi giống đóng lại con thuyền c�
 
 **Dựng các vòng lặp để Claude tự hành động theo tín hiệu.** Vòng lặp trong của chúng tôi chạy nhanh và chạy tại chỗ trong sandbox. Agent thử giả thuyết trong vài giây bằng những request do chính chúng viết. Vòng lặp ngoài chậm hơn và kiểm tra bản sửa trên traffic production được chạy bóng. Vòng lặp ngoài cùng chỉ là văn xuôi, với những lời sửa được lưu thành luật trong bộ nhớ để mọi agent về sau đều đọc được. Cùng nhau, các vòng lặp này giúp chúng tôi chuyển Messages API sang Rust, dùng ít hơn khoảng 70% CPU mỗi request và giảm khoảng 20% trung vị thời gian tới token đầu tiên (Hình 15).
 
-[Hình 15: CPU và bộ nhớ dùng cho mỗi request, cùng trung vị thời gian tới token đầu tiên, khi request chuyển từ Python (xám) sang Rust (xanh). Đường kẻ là trung bình 7 ngày, mốc 100 là khoảng mức ngay trước khi chuyển, và mỗi mũi tên cho thấy thay đổi từ chấm thứ nhất tới chấm thứ hai. CPU tính cho một region, bộ nhớ tính cho toàn bộ production, còn thời gian tới token đầu tiên là các request Claude Code của khách hàng trong một khoảng thời gian ngắn hơn. Ở ô thứ ba, đoạn giảm trước chấm đầu tiên xảy ra khi gần như toàn bộ các request đó vẫn còn chạy trên Python.]
+![Hình 15](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-15.jpg)
+
+*Hình 15: CPU và bộ nhớ dùng cho mỗi request, cùng trung vị thời gian tới token đầu tiên, khi request chuyển từ Python (xám) sang Rust (xanh). Đường kẻ là trung bình 7 ngày, mốc 100 là khoảng mức ngay trước khi chuyển, và mỗi mũi tên cho thấy thay đổi từ chấm thứ nhất tới chấm thứ hai. CPU tính cho một region, bộ nhớ tính cho toàn bộ production, còn thời gian tới token đầu tiên là các request Claude Code của khách hàng trong một khoảng thời gian ngắn hơn. Ở ô thứ ba, đoạn giảm trước chấm đầu tiên xảy ra khi gần như toàn bộ các request đó vẫn còn chạy trên Python.*
 
 **Giữ vòng lặp đơn giản, để chúng mạnh lên theo năng lực của Claude.** Chúng tôi cố chỉ đặt phán đoán của con người vào chuyện cái gì được tính là đúng; còn lại, đi tới đó bằng cách nào thì để Claude quyết. Agent chọn giả thuyết nào để thử, tái hiện mỗi bug ra sao, và sửa thế nào. Bộ kiểm chứng chấm kết quả. Những vòng lặp đơn giản quanh các bộ kiểm chứng mạnh giúp chúng tôi tiến đều qua thời gian (Hình 16).
 
-[Hình 16: Số thay đổi được merge vào code Rust của API trong mỗi giai đoạn hai tuần, từ tháng 4 cho đến khi traffic công khai chuyển sang Rust vào tháng 9/2026. Không phải tất cả đều là việc chuyển đổi.]
+![Hình 16](assets/2026-12-10-anthropic-migrating-messages-api-to-rust/fig-16.jpg)
+
+*Hình 16: Số thay đổi được merge vào code Rust của API trong mỗi giai đoạn hai tuần, từ tháng 4 cho đến khi traffic công khai chuyển sang Rust vào tháng 9/2026. Không phải tất cả đều là việc chuyển đổi.*
 
 **Lùi dần ra các vòng lặp ngoài.** Lúc đầu, kỹ sư của chúng tôi làm việc bên trong vòng lặp trong, tự chạy Claude và tự lần theo các khác biệt. Sau đó họ chuyển ra ranh giới giữa các vòng lặp, giúp lái hướng agent và review bản sửa trên Slack. Nhưng khi hệ thống trưởng thành, họ ngày càng lùi ra rìa ngoài, nơi tạo được đòn bẩy lớn nhất: viết ra những luật và bước kiểm tra mà agent làm việc bên trong. Khi Claude ngày càng thông minh hơn (và chúng tôi cũng thông minh hơn trong cách làm việc với nó), chúng tôi đã đi từ chỗ chỉ đạo Claude tới chỗ Claude tự chỉ đạo chính nó, và chủ yếu dựa vào con người cho những quyết định phán đoán quan trọng.
 
