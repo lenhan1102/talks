@@ -9,6 +9,8 @@ Ghi chú chung để đọc lại: transcript/tóm tắt video YouTube, bài vi�
 
 <!-- mới nhất ở trên cùng -->
 - 2026-12-10 · [Chuyển Messages API của chúng tôi sang Rust](notes/2026-12-10-anthropic-migrating-messages-api-to-rust.md) · Bài viết, Anthropic
-- 2026-12-10 · [Rời OpenAI và dự án siêu máy tính của Elon Musk, TS Việt kiều hồi hương kiến nghị gì với TBT Tô Lâm?](notes/2026-12-10-pham-hy-hieu-ai-compute-to-lam.md) · YouTube, PhoBolsaTV
+  - [Hỏi đáp về bài này](notes/2026-12-10-anthropic-migrating-messages-api-to-rust-hoi-dap.md)
 - 2026-12-10 · [Lauren Tan, kỹ sư SpaceX: buổi học chuyên sâu về làm việc với agent](notes/2026-12-10-lauren-tan-masterclass-trust-agents.md) · YouTube, Get into AI
+  - [Hỏi đáp về hai video của Lauren](notes/2026-12-10-lauren-tan-hoi-dap.md)
 - 2026-12-10 · [Lauren Tan: hơn 30 AI agent tự ship PR trong lúc bạn ngủ](notes/2026-12-10-lauren-tan-ai-agents-ship-prs.md) · YouTube, Ai insider
+  - [Hỏi đáp về hai video của Lauren](notes/2026-12-10-lauren-tan-hoi-dap.md)
