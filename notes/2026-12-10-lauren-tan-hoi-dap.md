@@ -15,7 +15,7 @@ tags: [ai-agents, verification, skills, pstack, ci, hoi-dap]
 ## Bản đồ
 
 1. **Tổng quan:** cách Lauren đi từ canh từng agent tới để agent tự merge, và các bước chị hướng dẫn.
-2. **Kiểm chứng:** cho agent tự chạy app; trace, heap snapshot; điều khiển Chrome; feature map.
+2. **Kiểm chứng:** cho agent tự chạy app; trace, heap snapshot; điều khiển Chrome; feature map; ảnh bằng chứng.
 3. **Skill:** biến mỗi lỗi của agent thành một skill.
 4. **Khi có lỗi nghiêm trọng:** chị phòng và xử lý thế nào.
 
@@ -151,6 +151,26 @@ Không có skill nào tên "feature map". Feature map là **file do skill `creat
 Muốn dùng thử thì cài bằng `npx skills add https://github.com/cursor/plugins --skill create-verification-skill`.
 
 Nguồn: [cursor/plugins – pstack](https://github.com/cursor/plugins/tree/main/pstack), [create-verification-skill (skillselion)](https://skillselion.com/skills/cursor/plugins/create-verification-skill), [maintain-verification-skill (skillselion)](https://skillselion.com/skills/cursor/plugins/maintain-verification-skill). Phần mô tả chi tiết lấy từ trang mirror của SKILL.md, chưa đối chiếu trực tiếp với file SKILL.md trên GitHub.
+
+### Feature map có ảnh chụp màn hình không? Ảnh bằng chứng để cho ai xem?
+
+**Feature map không chứa ảnh.** Map là file Markdown thuần. Trong map chỉ có **lệnh chụp ảnh** để agent tự chạy khi kiểm chứng, ví dụ `control-notes browser screenshot --path artifacts/create-note/list.png`. File mục lục `features/README.md` có mục quy tắc bằng chứng (*Proof and skip reporting*), yêu cầu:
+
+- Ghi lại cả thao tác của người dùng lẫn trạng thái sau đó, không chỉ chụp màn hình cuối.
+- Bằng chứng giao diện gồm ARIA snapshot [bản chụp cấu trúc giao diện dạng chữ] và ảnh màn hình thấy rõ đó là app nào.
+- Bằng chứng CLI gồm lệnh, stdout, stderr và exit code.
+- Đường nào không chạy được thì báo là bỏ qua, kèm lệnh đã thử. Không được lấy kết quả của đường khác để nói là đã kiểm chứng.
+- Bằng chứng phải được giữ lại sau khi dọn dẹp.
+
+**Ảnh bằng chứng không phải để Lauren ngồi xem.** Mục đích của chị là đưa chính mình ra khỏi vòng lặp. Ảnh có ba công dụng:
+
+1. **Cho agent tự xem.** Model đọc được ảnh, nên sau khi thao tác, agent chụp màn hình rồi tự nhìn xem kết quả có đúng không. Lauren kể trước khi có skill kiểm chứng, chị phải tự mở app, chụp lỗi rồi dán cho agent, và chị thành nút thắt cổ chai ([masterclass, đoạn ngay trước 09:55](https://www.youtube.com/watch?v=kGXnNfmvhv4&t=595s)). Có skill kiểm chứng thì agent tự làm phần đó.
+2. **Chống agent báo đã xong khi chưa làm.** Không có bằng chứng thì không được báo pass.
+3. **Để lại dấu vết khi cần tra lại.** Khi có chuyện, người hay agent review đều mở ra kiểm tra được. Đây là kho để tra khi cần chứ không phải thứ xem từng PR. Lauren để agent tự merge khoảng 1.000 PR một tháng và chỉ xem lại trên main, nên không thể ngồi xem ảnh của từng PR.
+
+Lưu ý: cả hai video không nói cụ thể ai xem ảnh bằng chứng. Ba ý trên suy ra từ quy tắc trong repo pstack và từ cách Lauren mô tả quy trình của chị.
+
+Nguồn: file ví dụ [feature-map-example](https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill/references/feature-map-example) trong repo pstack (đọc trực tiếp trên GitHub).
 
 ---
 
