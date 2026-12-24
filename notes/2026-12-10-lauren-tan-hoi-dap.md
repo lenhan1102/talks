@@ -120,7 +120,7 @@ Không có skill nào tên "feature map". Feature map là **file do skill `creat
 
 **`create-verification-skill` làm gì:** sinh ra một skill kiểm chứng riêng cho từng dự án, đặt ở `.cursor/skills/verify-<app>/`. Các bước:
 
-1. **Tự tìm hiểu repo, không hỏi người dùng:** app thuộc loại gì (web, CLI, desktop, API, mobile), chạy bằng lệnh nào, agent điều khiển nó bằng cách nào, lấy được bằng chứng gì (ảnh chụp, log, trace).
+1. **Tự tìm hiểu repo, chỉ hỏi người dùng những gì không tự tìm được:** app thuộc loại gì (web, CLI, desktop, API, mobile), chạy bằng lệnh nào, agent điều khiển nó bằng cách nào, lấy được bằng chứng gì (ảnh chụp, log, trace).
 2. **Viết `SKILL.md`** gồm các phần: khởi động app, kiểm tra môi trường, điều khiển app, lấy bằng chứng, dọn dẹp.
 3. **Tạo feature map ban đầu** cho 3–5 tính năng chính.
 4. **Tự chạy thử skill vừa sinh một lượt từ đầu tới cuối.** Câu gốc: *"A generated skill that was never executed is a draft, not a deliverable"* (skill chưa từng chạy thì mới là bản nháp, chưa phải sản phẩm).
@@ -150,7 +150,37 @@ Không có skill nào tên "feature map". Feature map là **file do skill `creat
 
 Muốn dùng thử thì cài bằng `npx skills add https://github.com/cursor/plugins --skill create-verification-skill`.
 
-Nguồn: [cursor/plugins – pstack](https://github.com/cursor/plugins/tree/main/pstack), [create-verification-skill (skillselion)](https://skillselion.com/skills/cursor/plugins/create-verification-skill), [maintain-verification-skill (skillselion)](https://skillselion.com/skills/cursor/plugins/maintain-verification-skill). Phần mô tả chi tiết lấy từ trang mirror của SKILL.md, chưa đối chiếu trực tiếp với file SKILL.md trên GitHub.
+Nguồn: [cursor/plugins – pstack](https://github.com/cursor/plugins/tree/main/pstack), [create-verification-skill (skillselion)](https://skillselion.com/skills/cursor/plugins/create-verification-skill), [maintain-verification-skill (skillselion)](https://skillselion.com/skills/cursor/plugins/maintain-verification-skill). Phần mô tả chi tiết ban đầu lấy từ trang mirror của SKILL.md, sau đó đã đối chiếu với file SKILL.md trên GitHub.
+
+### Feature map có phải là metadata của tính năng không?
+
+Gần đúng, nhưng chưa trúng hẳn. Feature map giống **kịch bản test thủ công kèm hướng dẫn sử dụng** viết cho agent hơn là metadata.
+
+1. **Chỗ giống metadata:** nó mô tả tính năng nằm ngoài code. Mỗi tính năng có tên, ID cho từng phần con và mô tả ngắn.
+2. **Chỗ khác:** metadata thường chỉ mô tả, ví dụ tên, người phụ trách, phiên bản, có bật cờ hay không. Feature map thì **chỉ cách làm**:
+   - Từ màn hình nào bấm vào đâu để tới tính năng.
+   - Agent phải chạy lệnh gì, chọn phần tử bằng mốc nào.
+   - Sau mỗi bước phải thấy kết quả gì thì mới coi là đúng.
+   - Những bẫy dễ làm sai lần test.
+3. **Gần nhất với một test case QA:** mỗi file có điều kiện ban đầu, các bước, kết quả mong đợi và bằng chứng. Mỗi bước ghi theo bộ ba: thao tác của người dùng → lệnh cho agent → kết quả phải thấy. Ví dụ: bấm `New note` → `control-notes browser click --role button --name "New note"` → form `Note editor` hiện ra. Chỉ khác test case thủ công ở chỗ người chạy là agent.
+4. **Viết từ góc nhìn người dùng, không phải từ code:** file mục lục dặn không ghi chi tiết cài đặt. Map chỉ ghi đường người dùng đi, mốc ổn định để agent chọn phần tử, trạng thái cần có, lệnh và kết quả nhìn thấy được. Vì vậy nó không phải tài liệu kiến trúc hay sơ đồ code.
+
+**Tóm lại:** metadata trả lời câu hỏi "tính năng này là gì". Feature map trả lời câu hỏi "làm sao tới được tính năng này, điều khiển nó thế nào, và làm sao chứng minh nó chạy đúng".
+
+### Feature map lưu toàn bộ chi tiết từng tính năng, hay chỉ lưu liên kết giữa chúng?
+
+Map lưu **chi tiết của từng tính năng**, không phải sơ đồ liên kết giữa các tính năng. Nhưng chi tiết đó chỉ ở mức người dùng, không có chi tiết code.
+
+1. **Mỗi tính năng là một file đầy đủ.** Ví dụ file `search.md` ghi:
+   - 6 phần con của tính năng tìm kiếm: mở, khớp kết quả, mở kết quả, không có kết quả, xóa từ khóa, tìm bằng CLI.
+   - 3 đường tới tính năng: nút `Search`, phím `/`, lệnh `notes search`.
+   - 10 bước điều khiển, mỗi bước có lệnh chính xác và kết quả phải thấy.
+   - 5 bẫy cần tránh, ví dụ kết quả hiện sau một chút debounce [độ trễ chờ người dùng gõ xong] nên phải chờ danh sách kết quả hiện ra chứ không chờ một khoảng thời gian cố định.
+2. **File `README.md` chỉ là mục lục kèm quy tắc chung.** Nó có link tới từng file tính năng, mỗi link kèm một dòng mô tả. Ngoài ra nó ghi trạng thái ban đầu chung, quy ước điều khiển và quy tắc bằng chứng.
+3. **Không có liên kết giữa các tính năng.** Trong file ví dụ, `search.md` không link sang `create-note.md`. Có chỗ chạm nhau, như mở một kết quả tìm kiếm thì vào trình soạn note, hay hai tính năng cùng dùng dữ liệu mẫu `Quarterly plan`. Nhưng những chỗ đó chỉ được nhắc như một bước hoặc một điều kiện ban đầu, không có phần nào khai báo quan hệ giữa các tính năng.
+4. **Không lưu chi tiết code.** Map không có tên component, đường dẫn file hay luồng dữ liệu. Phần đó lấy bằng cách đọc code mỗi lần cần: `maintain-verification-skill` cho sub-agent đọc lại code cho từng tính năng ở mỗi lần chạy, chứ không lưu vào map.
+
+**Tóm lại:** map lưu đầy đủ những gì cần để đi tới, điều khiển và chứng minh từng tính năng từ góc nhìn người dùng. Nó không lưu quan hệ giữa các tính năng và không lưu chi tiết code.
 
 ### Feature map có ảnh chụp màn hình không? Ảnh bằng chứng để cho ai xem?
 
@@ -171,6 +201,25 @@ Nguồn: [cursor/plugins – pstack](https://github.com/cursor/plugins/tree/main
 Lưu ý: cả hai video không nói cụ thể ai xem ảnh bằng chứng. Ba ý trên suy ra từ quy tắc trong repo pstack và từ cách Lauren mô tả quy trình của chị.
 
 Nguồn: file ví dụ [feature-map-example](https://github.com/cursor/plugins/tree/main/pstack/skills/create-verification-skill/references/feature-map-example) trong repo pstack (đọc trực tiếp trên GitHub).
+
+### Chi tiết từng tính năng trong map do skill nào tạo ra?
+
+Do hai skill trong pstack tạo ra. Cả hai chỉ chạy khi người dùng gọi bằng lệnh slash, agent không tự gọi được, vì file skill đặt `disable-model-invocation: true`.
+
+1. **`/create-verification-skill` dựng bản map đầu tiên.**
+   - Agent tự đọc repo để tìm tính năng từ route, lệnh CLI, menu và tài liệu.
+   - Nó viết file cho **3–5 tính năng chính** trước, theo đúng khuôn của file ví dụ: 4 phần, selector và lệnh lấy từ repo thật.
+   - Sau đó nó tự chạy thử **một** tính năng từ đầu tới cuối để chứng minh skill dùng được. Các tính năng còn lại để những lần chạy sau.
+2. **`/maintain-verification-skill` giữ cho map đúng và đầy đủ dần.** Chạy định kỳ:
+   - Mỗi file tính năng giao cho một sub-agent chỉ đọc code, giải thích tính năng chạy thế nào, chỉ ra chỗ map đã lệch so với code (kèm dẫn chứng) và đề xuất một kịch bản test.
+   - Agent điều phối rà các thay đổi gần đây trong code để tìm **tính năng người dùng thấy được mà map còn thiếu**. Muốn nói một tính năng bị thiếu thì phải chỉ ra được đường dẫn code cụ thể.
+   - Agent điều phối chạy thật **mọi** tính năng trên app, kể cả khi đọc code thấy không có gì lệch.
+   - Kết quả được phân loại: map ghi sai hoặc thiếu thì sửa map, công cụ điều khiển chưa làm được thì sửa skill, app lỗi thật thì chỉ báo lại.
+   - Mọi chỉnh sửa gom vào **tối đa một PR**, và chỉ gồm những sửa đã chứng minh được.
+3. **Map phủ dần từng tính năng:** bản đầu chỉ có vài tính năng chính. Mỗi lần chạy maintain thì sửa chỗ lệch và có thể bổ sung chỗ thiếu.
+4. **Phần chưa rõ:** Lauren chỉ nói skill tạo kiểm chứng "khám phá code và dựng nên bản feature map ban đầu", và skill duy trì giữ nó cập nhật ([masterclass 09:55](https://www.youtube.com/watch?v=kGXnNfmvhv4&t=595s)). Chị không kể map của Agent Window ở Cursor có được ai chỉnh tay thêm hay không. Việc skill maintain bổ sung tính năng còn thiếu thế nào cũng chỉ được ghi ngắn gọn trong file skill, chưa có quy trình chi tiết.
+
+Nguồn: [create-verification-skill/SKILL.md](https://github.com/cursor/plugins/blob/main/pstack/skills/create-verification-skill/SKILL.md), [maintain-verification-skill/SKILL.md](https://github.com/cursor/plugins/blob/main/pstack/skills/maintain-verification-skill/SKILL.md) (đọc trực tiếp trên GitHub).
 
 ---
 
